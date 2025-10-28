@@ -58,25 +58,31 @@ def is_suicide(board, x, y, player):
     captures = find_captures(board, x, y, player)
     
     if captures:
-        board.remove_stone(x, y) # Desfaz
-        return False
+        board.remove_stone(x, y) 
+        return False # Não é suicídio porque capturou
         
+    # Se não capturou, verifica as liberdades do grupo recém-colocado
     liberties = get_liberties(board, x, y)
-    board.remove_stone(x, y) # Desfaz
-    return liberties == 0
+    
+    board.remove_stone(x, y)
+    
+    return liberties == 0 # É suicídio se 0 liberdades E não capturou
 
 def is_valid_move(board, x, y, player):
-    """Verificação completa de validade da jogada."""
+    """
+    Verificação completa de validade da jogada.
+    """
     if not board.is_on_board(x, y):
         return False
     if board.get_position(x, y) != EMPTY:
         return False
+    # Verifica suicídio usando a função correta
     if is_suicide(board, x, y, player):
         return False
     
     return True
 
-# --- NOVO: LÓGICA DE CONTAGEM DE TERRITÓRIO ---
+# --- LÓGICA DE CONTAGEM DE TERRITÓRIO ---
 
 def _find_empty_region(board, x, y, visited_empty_points):
     """
@@ -94,6 +100,7 @@ def _find_empty_region(board, x, y, visited_empty_points):
             continue
         
         region_points.add((cx, cy))
+        visited_empty_points.add((cx, cy)) # Marca como visitado globalmente
 
         # Verifica os vizinhos
         for nx, ny in board.get_neighbors(cx, cy):
@@ -101,11 +108,11 @@ def _find_empty_region(board, x, y, visited_empty_points):
             
             if neighbor_state == EMPTY:
                 if (nx, ny) not in region_points and (nx, ny) not in visited_empty_points:
-                    stack.append((nx, ny))
+                    stack.append((nx, ny)) 
             elif neighbor_state == BLACK:
                 borders_black = True
             elif neighbor_state == WHITE:
-                borders_white = True
+                borders_white = True 
                 
     return region_points, borders_black, borders_white
 
@@ -113,23 +120,17 @@ def calculate_territory(board):
     """
     Calcula o território para ambos os jogadores.
     """
-    visited_empty_points = set()
+    visited_empty_points = set() 
     territory = {BLACK: 0, WHITE: 0}
 
     for y in range(board.size):
         for x in range(board.size):
             if board.get_position(x, y) == EMPTY and (x, y) not in visited_empty_points:
-                
                 region, borders_b, borders_w = _find_empty_region(board, x, y, visited_empty_points)
                 
-                visited_empty_points.update(region)
-                
-                # Se a região só toca o Preto, é território do Preto
                 if borders_b and not borders_w:
                     territory[BLACK] += len(region)
-                # Se a região só toca o Branco, é território do Branco
                 elif borders_w and not borders_b:
                     territory[WHITE] += len(region)
-                # Se tocar ambos (ou nenhum), é neutro (dame)
                 
     return territory

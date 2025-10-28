@@ -1,6 +1,3 @@
-# go_game/board.py
-
-# --- CONSTANTES GLOBAIS ---
 EMPTY = 0
 BLACK = 1
 WHITE = 2

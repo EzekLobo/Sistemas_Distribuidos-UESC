@@ -1,5 +1,3 @@
-# go_game/network.py
-
 import threading
 import socket
 from xmlrpc.server import SimpleXMLRPCServer
@@ -29,7 +27,7 @@ def get_client_proxy(host=DEFAULT_HOST, port=DEFAULT_PORT):
     uri = f"http://{host}:{port}"
     try:
         proxy = ServerProxy(uri, allow_none=True, verbose=False)
-        proxy.get_current_player() # Teste de conexão
+        proxy.get_current_player() 
         return proxy
     except (ConnectionRefusedError, socket.error, socket.timeout):
         return None
