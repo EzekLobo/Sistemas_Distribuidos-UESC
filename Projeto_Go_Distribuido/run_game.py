@@ -1,6 +1,3 @@
-# run_game.py
-# (Substitua todo o conteúdo deste arquivo)
-
 import tkinter as tk
 from tkinter import messagebox
 import threading

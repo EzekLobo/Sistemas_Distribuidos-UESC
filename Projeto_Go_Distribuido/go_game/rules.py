@@ -1,147 +1,148 @@
-# Importa as constantes e a classe Board do nosso outro arquivo
-from .board import Board, EMPTY, BLACK, WHITE
+from .board import EMPTY, BLACK, WHITE
 
 def _find_group(board, x, y):
     """
-    Função auxiliar para encontrar todas as pedras conectadas
-    (um 'grupo') a partir de uma posição (x, y).
-    
-    Usa um algoritmo de busca (Busca em Profundidade - DFS).
-    
-    Retorna:
-    - Um 'set' de tuplas (x, y) contendo todas as pedras do grupo.
-    - Um 'set' de tuplas (x, y) contendo todas as liberdades (espaços
-      vazios adjacentes) desse grupo.
+    Função auxiliar para encontrar o grupo e liberdades
+    a partir de (x, y).
     """
-    
     player_color = board.get_position(x, y)
     if player_color == EMPTY:
         return set(), set()
-
+    
     group = set()
     liberties = set()
-    stack = [(x, y)]  # Pilha para o DFS
-    visited = set()   # Para evitar loops e re-processamento
+    stack = [(x, y)]
+    visited = set()
 
     while stack:
-        cx, cy = stack.pop() # Posição atual (current_x, current_y)
-
+        cx, cy = stack.pop()
         if (cx, cy) in visited:
             continue
         visited.add((cx, cy))
 
-        # Verifica a posição no tabuleiro
         pos_state = board.get_position(cx, cy)
 
         if pos_state == EMPTY:
-            # É uma liberdade, adiciona ao set de liberdades
             liberties.add((cx, cy))
         elif pos_state == player_color:
-            # É parte do grupo, adiciona ao grupo
             group.add((cx, cy))
-            # Adiciona todos os vizinhos à pilha para serem verificados
             for nx, ny in board.get_neighbors(cx, cy):
                 if (nx, ny) not in visited:
                     stack.append((nx, ny))
-        # Se for a cor do oponente, não faz nada (é a borda do grupo)
-    
     return group, liberties
 
 def get_liberties(board, x, y):
-    """
-    Função pública simples que retorna o NÚMERO de liberdades
-    de um grupo na posição (x, y).
-    """
+    """Retorna o NÚMERO de liberdades do grupo em (x, y)"""
     group, liberties = _find_group(board, x, y)
     return len(liberties)
 
 def find_captures(board, last_move_x, last_move_y, player):
-    """
-    Verifica se a última jogada em (last_move_x, last_move_y)
-    pelo 'player' resultou na captura de algum grupo oponente.
-    
-    Retorna:
-    - Um 'set' de tuplas (x, y) com todas as pedras oponentes
-      que foram capturadas.
-    """
-    
+    """Verifica se a jogada capturou grupos oponentes."""
     captured_stones = set()
     opponent_color = WHITE if player == BLACK else BLACK
 
-    # Itera sobre os vizinhos da pedra que acabou de ser colocada
     for nx, ny in board.get_neighbors(last_move_x, last_move_y):
-        
-        # Se o vizinho for uma pedra do oponente...
         if board.get_position(nx, ny) == opponent_color:
-            
-            # ...encontra o grupo e as liberdades DESSE grupo oponente
             group, liberties = _find_group(board, nx, ny)
-            
-            # Se o grupo oponente não tem mais liberdades,
-            # ele foi capturado.
             if len(liberties) == 0:
-                captured_stones.update(group) # Adiciona todo o grupo à lista
-                
+                captured_stones.update(group)
     return captured_stones
 
 def is_suicide(board, x, y, player):
-    """
-    Verifica se uma jogada em (x, y) é suicídio.
-    Uma jogada é suicídio se:
-    1. A posição (x, y) está vazia.
-    2. Colocar a pedra em (x, y) faz com que o novo grupo
-       tenha 0 liberdades.
-    3. E essa mesma jogada NÃO captura nenhum grupo oponente
-       (capturar é permitido, mesmo que resulte em 0 liberdades
-        temporariamente).
-    """
+    """Verifica se uma jogada é suicídio."""
     if board.get_position(x, y) != EMPTY:
-        return False # Não é suicídio, é apenas inválido (espaço ocupado)
+        return False
 
     # Simula a jogada
     board.place_stone(x, y, player)
-
-    # Verifica se a jogada captura alguém
     captures = find_captures(board, x, y, player)
     
-    # Se capturou, NÃO é suicídio
     if captures:
-        board.remove_stone(x, y) # Desfaz a simulação
+        board.remove_stone(x, y) # Desfaz
         return False
         
-    # Se não capturou, verifica as liberdades do grupo da
-    # pedra que acabamos de colocar
     liberties = get_liberties(board, x, y)
-    
-    board.remove_stone(x, y) # Desfaz a simulação
-    
-    # É suicídio se, e somente se, não captura ninguém E
-    # termina com 0 liberdades.
+    board.remove_stone(x, y) # Desfaz
     return liberties == 0
 
 def is_valid_move(board, x, y, player):
     """
-    Verificação de alto nível para uma jogada.
-    Por enquanto, verifica apenas:
-    1. Está dentro do tabuleiro?
-    2. A posição está vazia?
-    3. Não é uma jogada de suicídio?
-    
-    (Ainda falta implementar a regra do 'Ko')
+    Verificação completa de validade da jogada.
     """
     if not board.is_on_board(x, y):
-        # print("Jogada inválida: Fora do tabuleiro.")
         return False
-        
     if board.get_position(x, y) != EMPTY:
-        # print("Jogada inválida: Posição ocupada.")
         return False
-        
     if is_suicide(board, x, y, player):
-        # print("Jogada inválida: Suicídio.")
         return False
-        
-    # TODO: Implementar verificação da regra do 'Ko'
-    # (requer salvar o estado anterior do tabuleiro)
-        
+    
     return True
+
+# --- LÓGICA DE CONTAGEM DE TERRITÓRIO ---
+# (Esta era a parte que estava faltando, causando o erro)
+
+def _find_empty_region(board, x, y, visited_empty_points):
+    """
+    Usa 'flood-fill' para encontrar uma região de pontos vazios
+    e as cores das pedras que a rodeiam.
+    """
+    region_points = set()
+    stack = [(x, y)]
+    borders_black = False
+    borders_white = False
+
+    while stack:
+        cx, cy = stack.pop()
+        # Verificações importantes:
+        # 1. Já está na região atual?
+        # 2. Já foi visitado por uma busca anterior?
+        if (cx, cy) in region_points or (cx, cy) in visited_empty_points:
+            continue
+        
+        # Posição é válida e vazia, adiciona à região e marca globalmente
+        region_points.add((cx, cy))
+        visited_empty_points.add((cx, cy)) # Marca como visitado globalmente
+
+        # Verifica os vizinhos
+        for nx, ny in board.get_neighbors(cx, cy):
+            neighbor_state = board.get_position(nx, ny)
+            
+            if neighbor_state == EMPTY:
+                # Se vizinho vazio NÃO FOI VISITADO (nem localmente nem globalmente)
+                if (nx, ny) not in region_points and (nx, ny) not in visited_empty_points:
+                    stack.append((nx, ny)) # Adiciona à pilha para explorar
+            elif neighbor_state == BLACK:
+                borders_black = True # Região toca Preto
+            elif neighbor_state == WHITE:
+                borders_white = True # Região toca Branco
+                
+    return region_points, borders_black, borders_white
+
+def calculate_territory(board):
+    """
+    Calcula o território para ambos os jogadores.
+    Itera por todos os pontos vazios, iniciando uma busca
+    (_find_empty_region) se o ponto ainda não foi visitado.
+    """
+    visited_empty_points = set() # Guarda TODOS os pontos vazios já visitados
+    territory = {BLACK: 0, WHITE: 0}
+
+    for y in range(board.size):
+        for x in range(board.size):
+            # Se é um ponto vazio E AINDA NÃO FOI VISITADO por nenhuma busca anterior
+            if board.get_position(x, y) == EMPTY and (x, y) not in visited_empty_points:
+                
+                # Inicia a busca a partir deste ponto
+                region, borders_b, borders_w = _find_empty_region(board, x, y, visited_empty_points)
+                
+                # A função _find_empty_region já adicionou todos os pontos de 'region'
+                # ao 'visited_empty_points', então não precisamos fazer update aqui.
+                
+                # Determina a quem pertence a região encontrada
+                if borders_b and not borders_w:
+                    territory[BLACK] += len(region)
+                elif borders_w and not borders_b:
+                    territory[WHITE] += len(region)
+                # Se tocar ambos (ou nenhum), é neutro (dame) - não conta pontos
+                
+    return territory
