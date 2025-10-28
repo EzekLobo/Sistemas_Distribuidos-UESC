@@ -1,5 +1,3 @@
-# run_game.py
-
 import sys
 import time
 import os
@@ -25,10 +23,23 @@ def main_game_loop(game_proxy, my_role):
             captured = game_proxy.get_captured_count()
             
             if game_proxy.get_game_over_status():
+                # --- Alterado: Mostrar Pontuação Final ---
                 clear_screen()
                 print(board_str)
                 print("--- JOGO ENCERRADO ---")
                 print("Dois jogadores passaram a vez.")
+                
+                # Busca a pontuação final
+                final_score = game_proxy.get_final_score()
+                winner_msg = game_proxy.get_winner_message()
+                
+                print("\n" + ("-" * 30))
+                print("Pontuação Final (Território + Capturas):")
+                print(f"Preto (X): {final_score[str(BLACK)]}")
+                print(f"Branco (O): {final_score[str(WHITE)]}")
+                print("\n" + winner_msg)
+                print("-" * 30)
+                # --- Fim da alteração ---
                 break
 
             clear_screen()
@@ -76,17 +87,15 @@ if __name__ == "__main__":
 
     print(f"Tentando conectar ao servidor em {HOST}:{PORT}...")
     
-    # Chama a função do 'network.py'
     game_proxy = network.get_client_proxy(HOST, PORT) 
 
     if game_proxy is None:
         # --- LÓGICA DO HOST ---
         print("Nenhum servidor encontrado. Iniciando como Host (Jogador 1 - Preto)...")
         my_role = BLACK
-        local_game = Game() # Usa a classe do 'game.py'
+        local_game = Game() 
         game_proxy = local_game
         
-        # Chama a função do 'network.py'
         if not network.start_server(local_game, '0.0.0.0', PORT):
             print("Falha crítica ao iniciar o servidor. Saindo.")
             sys.exit(1)

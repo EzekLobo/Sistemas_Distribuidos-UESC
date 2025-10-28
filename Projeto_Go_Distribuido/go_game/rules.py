@@ -1,5 +1,3 @@
-# go_game/rules.py
-
 from .board import EMPTY, BLACK, WHITE
 
 def _find_group(board, x, y):
@@ -76,5 +74,62 @@ def is_valid_move(board, x, y, player):
     if is_suicide(board, x, y, player):
         return False
     
-    # TODO: Implementar verificação da regra do 'Ko'
     return True
+
+# --- NOVO: LÓGICA DE CONTAGEM DE TERRITÓRIO ---
+
+def _find_empty_region(board, x, y, visited_empty_points):
+    """
+    Usa 'flood-fill' para encontrar uma região de pontos vazios
+    e as cores das pedras que a rodeiam.
+    """
+    region_points = set()
+    stack = [(x, y)]
+    borders_black = False
+    borders_white = False
+
+    while stack:
+        cx, cy = stack.pop()
+        if (cx, cy) in region_points or (cx, cy) in visited_empty_points:
+            continue
+        
+        region_points.add((cx, cy))
+
+        # Verifica os vizinhos
+        for nx, ny in board.get_neighbors(cx, cy):
+            neighbor_state = board.get_position(nx, ny)
+            
+            if neighbor_state == EMPTY:
+                if (nx, ny) not in region_points and (nx, ny) not in visited_empty_points:
+                    stack.append((nx, ny))
+            elif neighbor_state == BLACK:
+                borders_black = True
+            elif neighbor_state == WHITE:
+                borders_white = True
+                
+    return region_points, borders_black, borders_white
+
+def calculate_territory(board):
+    """
+    Calcula o território para ambos os jogadores.
+    """
+    visited_empty_points = set()
+    territory = {BLACK: 0, WHITE: 0}
+
+    for y in range(board.size):
+        for x in range(board.size):
+            if board.get_position(x, y) == EMPTY and (x, y) not in visited_empty_points:
+                
+                region, borders_b, borders_w = _find_empty_region(board, x, y, visited_empty_points)
+                
+                visited_empty_points.update(region)
+                
+                # Se a região só toca o Preto, é território do Preto
+                if borders_b and not borders_w:
+                    territory[BLACK] += len(region)
+                # Se a região só toca o Branco, é território do Branco
+                elif borders_w and not borders_b:
+                    territory[WHITE] += len(region)
+                # Se tocar ambos (ou nenhum), é neutro (dame)
+                
+    return territory
