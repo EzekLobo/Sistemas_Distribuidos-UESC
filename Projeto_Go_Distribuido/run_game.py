@@ -1,4 +1,5 @@
-# /run_game.py
+# run_game.py
+# (Substitua todo o conteúdo deste arquivo)
 
 import tkinter as tk
 from tkinter import messagebox
@@ -7,6 +8,7 @@ import sys
 import time
 import os
 
+# Importa a lógica do jogo e da rede
 from go_game.game import Game
 from go_game import network
 from go_game.board import BLACK, WHITE
@@ -133,28 +135,26 @@ class GoGUI:
             self.canvas.create_line(MARGEM, pos, TAMANHO_CANVAS - MARGEM, pos, fill="black")
             
             # Labels (números das linhas/colunas)
-            self.canvas.create_text(pos, MARGEM/2, text=str(i), fill="black")
-            self.canvas.create_text(MARGEM/2, pos, text=str(i), fill="black")
+            self.canvas.create_text(pos, MARGEM/2, text=str(i), fill="black") # Colunas
+            self.canvas.create_text(MARGEM/2, pos, text=str(i), fill="black") # Linhas
 
     def desenhar_tabuleiro_e_pedras(self, board_state_str):
         """Limpa e redesenha o tabuleiro com as pedras."""
-        self.canvas.delete("pedra") # Apaga apenas as pedras
+        self.canvas.delete("pedra") 
         
         linhas = board_state_str.strip().split("\n")
-        # Pula a linha de cabeçalho (ex: '  0 1 2...')
         board_linhas = [linha.split(" ", 1)[1] for linha in linhas[1:]]
         
-        for y, linha in enumerate(board_linhas):
+        for y, linha in enumerate(board_linhas): # y é a linha
             pedras = linha.strip().split(" ")
-            for x, pedra_char in enumerate(pedras):
+            for x, pedra_char in enumerate(pedras): # x é a coluna
                 if pedra_char == 'X':
                     cor = "black"
                 elif pedra_char == 'O':
                     cor = "white"
                 else:
-                    continue # Posição vazia
+                    continue 
                 
-                # Calcula a posição no canvas
                 cx = MARGEM + x * TAMANHO_CELULA
                 cy = MARGEM + y * TAMANHO_CELULA
                 raio = (TAMANHO_CELULA // 2) - 2
@@ -166,7 +166,6 @@ class GoGUI:
         if self.game_over:
             return
             
-        # Roda a busca em uma thread para não travar a GUI
         threading.Thread(target=self.thread_get_game_state, daemon=True).start()
 
     def thread_get_game_state(self):
@@ -178,70 +177,60 @@ class GoGUI:
                 "captured": self.game_proxy.get_captured_count(),
                 "game_over": self.game_proxy.get_game_over_status()
             }
-            # Envia os dados de volta para a thread principal da GUI
             self.master.after(0, self.callback_atualizar_gui, state)
         except Exception as e:
             self.master.after(0, self.callback_erro_de_conexao, e)
 
     def callback_atualizar_gui(self, state):
         """(GUI THREAD) Atualiza a interface com o novo estado."""
-        if self.game_over: # Checa de novo, caso o estado tenha mudado
+        if self.game_over: 
             return
 
         self.game_over = state["game_over"]
         self.current_player_turn = state["player_turn"]
         
-        # 1. Atualiza o placar
         capt_b = state["captured"][str(BLACK)]
         capt_w = state["captured"][str(WHITE)]
         self.score_label.config(text=f"Capturadas: P: {capt_b} | B: {capt_w}")
 
-        # 2. Desenha o tabuleiro
         self.desenhar_tabuleiro_e_pedras(state["board_str"])
 
-        # 3. Checa Fim de Jogo
         if self.game_over:
-            self.update_status("FIM DE JOGO! (Dois passes)", "yellow")
+            self.update_status("FIM DE JOGO! Calculando pontuação...", "yellow")
             self.passar_btn.config(state="disabled")
-            return
+            # Inicia a busca pela pontuação final
+            threading.Thread(target=self.thread_get_final_score, daemon=True).start()
+            return # Para o loop de atualização
 
-        # 4. Ativa/Desativa controles
         if self.current_player_turn == self.my_role:
-            # É a nossa vez
             self.update_status("SUA VEZ. Faça sua jogada.", "lime")
             self.passar_btn.config(state="normal")
         else:
-            # É a vez do oponente
             self.update_status(f"Aguardando oponente ({PLAYER_NAMES[self.current_player_turn]})", "cyan")
             self.passar_btn.config(state="disabled")
-            
-            # Agenda a próxima verificação
             self.master.after(1500, self.iniciar_loop_de_atualizacao)
 
     def callback_erro_de_conexao(self, e):
         """(GUI THREAD) Chamado se a rede falhar."""
-        self.game_over = True
-        messagebox.showerror("Erro de Rede", f"Conexão com o oponente perdida.\n\nDetalhe: {e}")
-        self.master.destroy()
+        if not self.game_over: 
+            self.game_over = True
+            messagebox.showerror("Erro de Rede", f"Conexão com o oponente perdida.\n\nDetalhe: {e}")
+            self.master.destroy()
 
     def on_click_canvas(self, event):
         """(GUI THREAD) Chamado quando o usuário clica no tabuleiro."""
         if self.game_over or self.current_player_turn != self.my_role:
-            return # Não faz nada se não for a vez do jogador
+            return 
 
-        # Converte clique (pixels) para coordenadas (grid)
-        # Arredonda para a interseção mais próxima
         coluna = round((event.x - MARGEM) / TAMANHO_CELULA)
         linha = round((event.y - MARGEM) / TAMANHO_CELULA)
 
         if not (0 <= coluna < TAMANHO_GRID and 0 <= linha < TAMANHO_GRID):
-            return # Clique fora da área válida
+            return 
 
-        # Desativa a interface e envia a jogada
         self.update_status("Enviando jogada...", "yellow")
         self.passar_btn.config(state="disabled")
         
-        # Envia a jogada em uma thread
         threading.Thread(target=self.thread_fazer_jogada, args=(coluna, linha), daemon=True).start()
 
     def on_click_passar(self):
@@ -252,7 +241,6 @@ class GoGUI:
         self.update_status("Passando a vez...", "yellow")
         self.passar_btn.config(state="disabled")
 
-        # Envia o "passar" em uma thread
         threading.Thread(target=self.thread_passar_vez, daemon=True).start()
 
     def thread_fazer_jogada(self, coluna, linha):
@@ -274,19 +262,48 @@ class GoGUI:
     def callback_apos_jogada(self, success, msg):
         """(GUI THREAD) Chamado após 'make_move' ou 'pass_turn'."""
         if not success:
-            # Jogada inválida, é a nossa vez de novo
             self.update_status(f"Jogada Inválida: {msg}", "red")
             self.passar_btn.config(state="normal")
-            # Não precisamos recomeçar o loop, pois ainda é nossa vez
         else:
-            # Jogada foi válida, é a vez do oponente
-            # Apenas iniciamos o loop de atualização,
-            # ele vai pegar o novo estado e mostrar a msg.
             self.iniciar_loop_de_atualizacao()
+
+    
+    def thread_get_final_score(self):
+        """(THREAD) Busca a pontuação final no servidor."""
+        try:
+            score = self.game_proxy.get_final_score()
+            winner_msg = self.game_proxy.get_winner_message()
+            
+            self.master.after(0, self.callback_show_final_score, score, winner_msg)
+        except Exception as e:
+            self.master.after(0, self.callback_erro_de_conexao, e)
+
+    def callback_show_final_score(self, score, winner_msg):
+        """(GUI THREAD) Mostra a pontuação final e o vencedor."""
+        
+        score_b = score[str(BLACK)]
+        score_w = score[str(WHITE)]
+
+        self.update_status(winner_msg, "lime")
+        self.score_label.config(text=f"Final: P: {score_b} | B: {score_w}")
+        
+        resultado_str = (
+            f"Jogo Terminado!\n\n"
+            f"{winner_msg}\n\n"
+            f"--- Pontuação Final ---\n"
+            f"Preto (X): {score_b}\n"
+            f"Branco (O): {score_w} (inclui Komi de 6.5)\n"
+        )
+        messagebox.showinfo("Fim de Jogo", resultado_str)
 
 
 # --- Ponto de Entrada da Aplicação ---
 if __name__ == "__main__":
+    """
+    Este é o ponto de entrada principal.
+    Ele cria a janela raiz do Tkinter
+    e instancia a nossa classe principal GoGUI.
+    """
     root = tk.Tk()
     app = GoGUI(root)
     root.mainloop()
